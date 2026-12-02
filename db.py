@@ -21,10 +21,11 @@ conexion = psycopg2.connect(
 
 cursor = conexion.cursor()
 
-cursor.execute("SELECT * FROM games")
+if __name__ == "__main__":
+    cursor.execute("SELECT * FROM games")
+    resultados = cursor.fetchall()
+    print(resultados)
+    conexion.close()
 
-resultados = cursor.fetchall()
 
-print(resultados)
 
-conexion.close()
