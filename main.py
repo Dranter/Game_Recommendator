@@ -1,6 +1,8 @@
 from fastapi import FastAPI, HTTPException, Query
 from db import conexion
+from recommender import construir_modelo, recomendar
 
+ids, nombres, matriz = construir_modelo()
 app = FastAPI()
 
 # @app.get("/recommend/{game_id}"): decorador Las llaves {game_id} marcan una parte variable de la ruta: 
@@ -70,3 +72,15 @@ def search(name: str = Query(min_length=2)):
         {"id": fila[0], "name": fila[1], "released": fila[2], "rating": fila[3]}
         for fila in filas
     ]
+
+# El modelo se construye una sola vez, al arrancar. Si después ejecutas ingest.py y añades 
+# juegos, tienes que reiniciar el servidor para que los vea.
+
+# Los juegos sin tags no entran en el modelo, así que para ellos el 404 dice 
+# "no encontrado o sin tags". Es una simplificación aceptable por ahora.
+@app.get("/recommend-tags/{game_id}")
+def recommend_tags(game_id: int):
+    resultado = recomendar(game_id, ids, nombres, matriz)
+    if resultado is None:
+        raise HTTPException(status_code=404, detail=f"Juego {game_id} no encontrado o sin tags")
+    return resultado

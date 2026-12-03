@@ -55,11 +55,31 @@ def guardar_juego(juego):
             (juego["id"], plataforma["id"])
         )
 
+    # Tags: catálogo + enlace
+    for etiqueta in juego["tags"]:
+        if etiqueta.get("language") != "eng":
+            continue
+        cursor.execute(
+            """INSERT INTO tags (id, name)
+            VALUES (%s, %s)
+            ON CONFLICT (id) DO NOTHING
+            """,
+            (etiqueta["id"], etiqueta["name"])
+        )
+        cursor.execute(
+            """INSERT INTO game_tags (game_id, tag_id)
+            VALUES (%s, %s)
+            ON CONFLICT (game_id, tag_id) DO NOTHING
+            """,
+            (juego["id"], etiqueta["id"])
+        )
+
 
 url = "https://api.rawg.io/api/games"
-params = {"key": rawg_api_key, "page_size": 40}
-max_paginas = 13
+params = {"key": rawg_api_key, "page_size": 40, "ordering": "-added"}
+max_paginas = 50
 pagina = 1
+
 
 while url and pagina <= max_paginas:
     respuesta = requests.get(url, params=params, timeout=30)
