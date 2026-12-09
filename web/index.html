@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game Recommender</title>
+  <style>
+    #sugerencias li { cursor: pointer; }
+    #sugerencias li:hover { text-decoration: underline; }
+    #sugerencias li.pista { list-style: none; color: gray; cursor: default; }
+    #sugerencias li.pista:hover { text-decoration: none; }
+  </style>
+</head>
+<body>
+  <h1>Game Recommender</h1>
+  <input id="busqueda" type="text" placeholder="Escribe un juego..." autocomplete="off">
+  <ul id="sugerencias"></ul>
+
+  <h2 id="titulo-recomendaciones"></h2>
+  <ol id="recomendaciones"></ol>
+
+  <script src="app.js"></script>
+</body>
+</html>

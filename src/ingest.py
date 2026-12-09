@@ -1,6 +1,6 @@
 import time
 import requests
-from db import cursor, conexion, rawg_api_key
+from src.db import cursor, conexion, rawg_api_key
 
 
 def guardar_juego(juego):

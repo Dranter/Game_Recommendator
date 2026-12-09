@@ -1,38 +1,80 @@
 # Game Recommender
 
-Sistema de recomendación de videojuegos construido en Python, como proyecto de aprendizaje de ingeniería de IA. Evoluciona por fases, de reglas simples a embeddings, y cada fase se compara contra la anterior.
+Recomendador de videojuegos construido en Python como proyecto de aprendizaje de ingeniería de IA. Escribes el nombre de un juego y devuelve juegos parecidos. Compara cuatro métodos, de reglas simples a embeddings, y los evalúa con un experimento a ciegas.
 
 ## Stack
 
 - **Python 3.11**, **FastAPI** + **Uvicorn**
-- **PostgreSQL** (acceso con `psycopg2`, SQL escrito a mano)
-- **scikit-learn** (TF-IDF y similitud coseno)
+- **PostgreSQL** con `psycopg2` (SQL escrito a mano)
+- **scikit-learn** (TF-IDF, similitud coseno) y **sentence-transformers** (embeddings)
+- **HTML + JavaScript** sin frameworks, servido por la propia API
 - **RAWG API** como fuente de datos
 
 ## Arquitectura
 
 ```
-RAWG API → ingest.py → PostgreSQL → recommender.py → FastAPI (main.py)
+RAWG API → ingest.py → PostgreSQL → build_embeddings.py → artifacts/*.npz
+                           ↓                                    ↓
+                      recommender.py  ←─────────────────────────┘
+                           ↓
+                    FastAPI (main.py) → web/ (interfaz)
 ```
 
-| Archivo | Responsabilidad |
+| Carpeta / archivo | Responsabilidad |
 |---|---|
-| `db.py` | Carga el `.env` y abre la conexión a PostgreSQL |
-| `ingest.py` | Pipeline ETL: descarga juegos paginados de RAWG y los guarda (idempotente, con `ON CONFLICT`) |
-| `recommender.py` | Construye el modelo TF-IDF y calcula recomendaciones |
-| `main.py` | API REST |
-| `tfidf.py` | Script de experimentación con TF-IDF |
-| `schema.sql` | Esquema de la base de datos |
+| `src/db.py` | Carga el `.env` y abre la conexión a PostgreSQL |
+| `src/ingest.py` | ETL idempotente: descarga juegos paginados y los guarda con `ON CONFLICT` |
+| `src/ingest_descriptions.py` | Descarga las descripciones; reanudable |
+| `src/build_embeddings.py` | Calcula los embeddings y los guarda en `artifacts/` |
+| `src/recommender.py` | Lógica de recomendación de cada método |
+| `src/main.py` | API REST y servidor de la interfaz |
+| `src/evaluate.py`, `src/score.py` | Evaluación a ciegas (precision@10) |
+| `src/tfidf.py`, `src/embeddings*.py` | Scripts de experimentación |
+| `web/` | Interfaz (buscador con autocompletado y recomendaciones) |
+| `data/` | `schema.sql` y `.env.example` |
+| `evaluaciones/` | Listas puntuadas y clave de la evaluación |
 
 ## Modelo de datos
 
-Esquema normalizado con tres relaciones muchos-a-muchos, alrededor de la entidad central `games`:
+Esquema normalizado con tres relaciones muchos-a-muchos alrededor de `games`:
 
 ```
 games ─┬─ game_genres ─── genres
        ├─ game_platforms ─ platforms
        └─ game_tags ───── tags
 ```
+
+## Métodos de recomendación
+
+| Método | Cómo funciona |
+|---|---|
+| `reglas` | Juegos con géneros compartidos, desempate por rating (baseline) |
+| `tfidf` | TF-IDF sobre los tags de cada juego + similitud coseno |
+| `emb-tags` | Embeddings (`all-MiniLM-L6-v2`) de la lista de tags + similitud coseno |
+| `emb-desc` | Embeddings de la descripción del juego + similitud coseno (por defecto) |
+| `hibrido` | Fusión por rangos (RRF) de `tfidf` y `emb-desc`. Sin evaluar |
+
+## Evaluación
+
+Precision@10 sobre 6 juegos de referencia muy distintos (GTA V, Portal 2, Dark Souls III, Hades, Zelda: Breath of the Wild, CS:GO). Las listas de los cuatro métodos se barajaron y se puntuaron **a ciegas**.
+
+| Método | Precision@10 |
+|---|---|
+| tfidf | 0.42 |
+| emb-desc | 0.40 |
+| emb-tags | 0.33 |
+| reglas | 0.18 |
+
+**Conclusiones**
+- Los tres métodos con vectores casi doblan al baseline por reglas. Es la conclusión firme.
+- TF-IDF y emb-desc no se distinguen: la diferencia es menor que la variación entre juegos.
+- Con la misma entrada (tags), los embeddings no mejoran a TF-IDF. Una lista corta de etiquetas da poco material a un modelo semántico.
+- Los métodos parecen complementarios: TF-IDF gana donde los tags son distintivos, y emb-desc donde la descripción aporta información que los tags no tienen.
+
+**Limitaciones**
+- Un solo evaluador, 6 juegos y criterio subjetivo basado en experiencia propia.
+- Las ediciones duplicadas de un mismo juego (por ejemplo, *Dark Souls: Remastered*) cuentan como acierto, y eso beneficia a los métodos que las recuperan.
+- Con ~2.000 juegos, algunos títulos tienen pocos parecidos reales en el catálogo.
 
 ## Instalación
 
@@ -44,33 +86,52 @@ cd Game_Recommendator
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+Copy-Item data\.env.example .env
 ```
 
-1. Crea la base de datos `games_recommender` en PostgreSQL y ejecuta `schema.sql` sobre ella.
-2. Copia `.env.example` a `.env` y rellena tus valores.
-3. Carga los datos: `python ingest.py`
-4. Arranca la API: `uvicorn main:app --reload`
+1. Crea la base de datos `games_recommender` en PostgreSQL y ejecuta `data/schema.sql` sobre ella.
+2. Rellena tus valores en `.env`.
+3. Carga los datos (el segundo paso hace unas 2.000 peticiones; el plan gratuito de RAWG permite 20.000 al mes):
 
-La documentación interactiva queda en `http://127.0.0.1:8000/docs`.
+```powershell
+python -m src.ingest
+python -m src.ingest_descriptions
+```
+
+4. Genera los embeddings (tarda unos minutos):
+
+```powershell
+python -m src.build_embeddings
+```
+
+5. Arranca la aplicación y abre `http://127.0.0.1:8000/app/`:
+
+```powershell
+uvicorn src.main:app --reload
+```
+
+La documentación interactiva de la API está en `/docs`.
 
 ## Endpoints
 
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET | `/search?name=` | Busca juegos por nombre, ordenados por popularidad |
-| GET | `/recommend/{game_id}` | Recomendación por reglas: géneros compartidos, desempate por rating |
-| GET | `/recommend-tags/{game_id}` | Recomendación por contenido: TF-IDF + similitud coseno sobre tags |
-
-## Fases
-
-- [x] **Fase 1:** ingesta de datos y esquema relacional
-- [x] **Fase 2:** recomendador basado en reglas (baseline)
-- [x] **Fase 3:** filtrado por contenido (TF-IDF sobre tags)
-- [ ] **Fase 4:** embeddings sobre descripciones
-- [ ] Siguientes: migración a SQLAlchemy, Docker y despliegue
+| GET | `/recommend/{id}` | Recomendación por reglas (géneros compartidos) |
+| GET | `/recommend-ml/{id}?metodo=` | Recomendación por similitud: `tfidf`, `emb-tags`, `emb-desc`, `hibrido` |
 
 ## Limitaciones conocidas
 
-- TF-IDF compara etiquetas exactas, no significado. Tags como "Co-op" y "cooperative" cuentan como distintos.
-- El modelo se construye al arrancar el servidor: tras una nueva ingesta hay que reiniciarlo.
+- Los modelos se cargan al arrancar: tras una nueva ingesta hay que regenerar los embeddings y reiniciar el servidor.
 - La API comparte una única conexión a la base de datos.
+- Los tags de RAWG los pone la comunidad y tienen ruido ("Co-op" y "cooperative" cuentan como distintos).
+
+## Siguientes pasos
+
+- Migrar el acceso a datos a SQLAlchemy.
+- Docker y despliegue.
+- Tests automatizados.
+
+## Créditos
+
+Datos de [RAWG](https://rawg.io).

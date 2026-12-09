@@ -4,3 +4,8 @@ __pychache__/
 *.pyc
 .vscode/
 *.db
+*.npy
+artifacts/
+evaluacion.md
+evaluacion_clave.json
+*.npz

@@ -6,7 +6,8 @@ CREATE TABLE games (
     ratings_count INTEGER,
     added INTEGER,
     background_image TEXT,
-    slug TEXT UNIQUE
+    slug TEXT UNIQUE,
+    description TEXT
 );
 
 CREATE TABLE genres (
