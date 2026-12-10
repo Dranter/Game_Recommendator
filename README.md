@@ -66,7 +66,13 @@ Precision@10 sobre 6 juegos de referencia muy distintos (GTA V, Portal 2, Dark S
 | reglas | 0.18 |
 
 ## Demo
+<img width="960" height="1019" alt="1" src="https://github.com/user-attachments/assets/43913273-08a7-4813-a0f6-52df420bf707" />
 
+<img width="800" height="822" alt="2" src="https://github.com/user-attachments/assets/7069efe1-4e47-467e-b910-dcd178dfbd8a" />
+
+<img width="800" height="772" alt="3" src="https://github.com/user-attachments/assets/33c86037-e1eb-4e39-b84d-c0ab29b12f90" />
+
+<img width="800" height="956" alt="4" src="https://github.com/user-attachments/assets/f23c858a-4020-4e59-a9da-aaaa3318ccd4" />
 
 **Conclusiones**
 - Los tres métodos con vectores casi doblan al baseline por reglas. Es la conclusión firme.
